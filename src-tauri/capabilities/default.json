@@ -1,0 +1,18 @@
+{
+  "identifier": "default",
+  "description": "Default capabilities for LiveCaption",
+  "windows": ["main", "settings"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-create",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "core:window:allow-set-focus",
+    "core:window:allow-start-dragging",
+    "core:webview:default",
+    "core:webview:allow-create-webview-window",
+    "shell:default"
+  ]
+}

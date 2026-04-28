@@ -1,0 +1,66 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bgGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(92 72) rotate(52) scale(190 210)">
+      <stop offset="0" stop-color="#2A4BFF"/>
+      <stop offset="0.52" stop-color="#13224D"/>
+      <stop offset="1" stop-color="#08101F"/>
+    </radialGradient>
+    <linearGradient id="bubbleFill" x1="72" y1="70" x2="184" y2="188" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16233B" stop-opacity="0.96"/>
+      <stop offset="1" stop-color="#0A1222" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="72" y1="86" x2="186" y2="170" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7CF8FF"/>
+      <stop offset="1" stop-color="#4E7CFF"/>
+    </linearGradient>
+    <filter id="shadow" x="24" y="32" width="208" height="208" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#050814" flood-opacity="0.48"/>
+    </filter>
+    <filter id="glow" x="40" y="48" width="176" height="160" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.29 0 0 0 0 0.86 0 0 0 0 1 0 0 0 0.42 0"/>
+    </filter>
+  </defs>
+
+  <rect width="256" height="256" rx="56" fill="url(#bgGlow)"/>
+  <circle cx="188" cy="64" r="42" fill="#5E8BFF" fill-opacity="0.12" filter="url(#glow)"/>
+  <circle cx="74" cy="184" r="34" fill="#42F5C5" fill-opacity="0.08"/>
+
+  <g filter="url(#shadow)">
+    <path
+      d="M76 64H180C193.255 64 204 74.7452 204 88V146C204 159.255 193.255 170 180 170H130.75L102 194V170H76C62.7452 170 52 159.255 52 146V88C52 74.7452 62.7452 64 76 64Z"
+      fill="url(#bubbleFill)"
+      stroke="url(#accent)"
+      stroke-width="4"
+      stroke-linejoin="round"
+    />
+
+    <rect x="72" y="78" width="14" height="14" rx="7" fill="#FF4D5E"/>
+    <rect x="92" y="82" width="32" height="6" rx="3" fill="#9FB2D6" fill-opacity="0.7"/>
+    <rect x="132" y="82" width="20" height="6" rx="3" fill="#6DE6FF" fill-opacity="0.9"/>
+
+    <rect x="74" y="108" width="108" height="14" rx="7" fill="#F3F7FF" fill-opacity="0.92"/>
+    <rect x="74" y="132" width="72" height="14" rx="7" fill="#F3F7FF" fill-opacity="0.78"/>
+
+    <path
+      d="M164 113V125"
+      stroke="#7CF8FF"
+      stroke-width="4"
+      stroke-linecap="round"
+    />
+    <path
+      d="M174 109V129"
+      stroke="#7CF8FF"
+      stroke-width="4"
+      stroke-linecap="round"
+    />
+    <path
+      d="M184 116V122"
+      stroke="#7CF8FF"
+      stroke-width="4"
+      stroke-linecap="round"
+    />
+
+    <rect x="88" y="156" width="92" height="6" rx="3" fill="url(#accent)" fill-opacity="0.95"/>
+  </g>
+</svg>

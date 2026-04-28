@@ -1,0 +1,41 @@
+import { useEffect, useRef } from "react";
+
+export type CaptionEntry = {
+  id: number;
+  transcription: string;
+  translation?: string;
+  isFinal: boolean;
+};
+
+type Props = {
+  entries: CaptionEntry[];
+  translationEnabled: boolean;
+};
+
+export function CaptionBar({ entries, translationEnabled }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [entries]);
+
+  return (
+    <div className="caption-bar" ref={containerRef}>
+      {entries.map((entry) => (
+        <div key={entry.id} className="caption-entry">
+          <div className={`caption-line caption-line-transcription${entry.isFinal ? "" : " caption-line-interim"}`}>
+            {entry.transcription}
+          </div>
+          {translationEnabled && entry.translation && (
+            <div className="caption-line caption-line-translation">
+              {entry.translation}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
