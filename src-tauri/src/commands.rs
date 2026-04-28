@@ -24,8 +24,13 @@ pub async fn get_config(app: AppHandle) -> Result<AppConfig, String> {
 #[tauri::command]
 pub async fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
     let store = config_store(&app);
+    let old_config = store.load().unwrap_or_default();
     store.save(&config).map_err(|e| e.to_string())?;
     let _ = app.emit("config:update", &config);
+
+    if old_config.shortcut_toggle != config.shortcut_toggle {
+        crate::re_register_global_shortcut(&app, &old_config.shortcut_toggle, &config.shortcut_toggle);
+    }
     Ok(())
 }
 

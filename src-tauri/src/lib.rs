@@ -74,6 +74,30 @@ fn register_global_shortcut(app: &tauri::AppHandle) -> Result<(), Box<dyn std::e
     Ok(())
 }
 
+pub fn re_register_global_shortcut(app: &tauri::AppHandle, old_shortcut: &str, new_shortcut: &str) {
+    if let Ok(old) = old_shortcut.parse::<Shortcut>() {
+        let _ = app.global_shortcut().unregister(old);
+    }
+
+    if let Ok(shortcut) = new_shortcut.parse::<Shortcut>() {
+        let handle = app.clone();
+        let result = app.global_shortcut().on_shortcut(shortcut, move |_app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    toggle_caption(&handle).await;
+                });
+            }
+        });
+        match result {
+            Ok(_) => log::info!("Global shortcut re-registered: {}", new_shortcut),
+            Err(e) => log::warn!("Failed to register shortcut '{}': {}", new_shortcut, e),
+        }
+    } else {
+        log::warn!("Invalid shortcut string: {}", new_shortcut);
+    }
+}
+
 async fn toggle_caption(app: &tauri::AppHandle) {
     let state = app.state::<caption::state::SharedCaptionState>();
     let current_status = {
