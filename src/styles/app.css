@@ -53,7 +53,6 @@ body {
   scrollbar-width: none;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
 }
 
 .caption-bar::-webkit-scrollbar {

@@ -15,7 +15,7 @@
       {
         "label": "main",
         "title": "LiveCaption",
-        "width": 600,
+        "width": 800,
         "height": 120,
         "transparent": true,
         "decorations": false,
