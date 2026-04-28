@@ -11,6 +11,12 @@ pub struct AppConfig {
     pub target_language: String,
     pub font_size: u32,
     pub opacity: f32,
+    #[serde(default = "default_shortcut_toggle")]
+    pub shortcut_toggle: String,
+}
+
+fn default_shortcut_toggle() -> String {
+    "CommandOrControl+Shift+K".to_string()
 }
 
 impl Default for AppConfig {
@@ -22,6 +28,7 @@ impl Default for AppConfig {
             target_language: "en".to_string(),
             font_size: 20,
             opacity: 0.85,
+            shortcut_toggle: default_shortcut_toggle(),
         }
     }
 }

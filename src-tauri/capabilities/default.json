@@ -13,6 +13,7 @@
     "core:window:allow-start-dragging",
     "core:webview:default",
     "core:webview:allow-create-webview-window",
-    "shell:default"
+    "shell:default",
+    "global-shortcut:default"
   ]
 }

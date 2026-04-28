@@ -5,6 +5,7 @@ export type AppConfig = {
   target_language: string;
   font_size: number;
   opacity: number;
+  shortcut_toggle: string;
 };
 
 export type CaptionEvent = {

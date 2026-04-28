@@ -49,3 +49,7 @@ export function onAudioLevel(callback: (event: AudioLevelEvent) => void): Promis
 export function onConfigUpdate(callback: (config: AppConfig) => void): Promise<UnlistenFn> {
   return listen<AppConfig>("config:update", (e) => callback(e.payload));
 }
+
+export function onShortcutToggle(callback: () => void): Promise<UnlistenFn> {
+  return listen<string>("caption:shortcut-toggle", () => callback());
+}

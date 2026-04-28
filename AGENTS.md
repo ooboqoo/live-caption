@@ -18,6 +18,7 @@ LiveCaption 是一款跨平台（macOS / Windows）实时字幕桌面应用，�
 | 重采样 | rubato | 0.16 |
 | WebSocket | tokio-tungstenite | 0.24 |
 | 异步运行时 | tokio | 1.x (full features) |
+| 全局快捷键 | tauri-plugin-global-shortcut | 2.x |
 
 ## 目录结构
 
@@ -139,6 +140,7 @@ pnpm tauri build
 |-------|---------|------|
 | `caption:update` | `CaptionEvent` | 识别/翻译结果推送 |
 | `caption:status` | `CaptionStatus` | 状态变更通知 |
+| `caption:shortcut-toggle` | `"start"` | 全局快捷键触发启动转录 |
 
 ## 核心类型
 
@@ -150,6 +152,7 @@ type AppConfig = {
   target_language: string;
   font_size: number;
   opacity: number;
+  shortcut_toggle: string;
 };
 
 type CaptionEvent = {
@@ -170,6 +173,7 @@ pub struct AppConfig {
     pub target_language: String,
     pub font_size: u32,
     pub opacity: f32,
+    pub shortcut_toggle: String,
 }
 ```
 
@@ -189,6 +193,13 @@ pub struct AppConfig {
 3. **macOS 系统音频捕获** — 需要虚拟音频设备（如 BlackHole），cpal 只能采集输入设备
 4. **Windows loopback** — WASAPI loopback 支持需单独验证
 5. **图标** — 当前为占位 PNG，需替换为正式图标
+
+## 全局快捷键
+
+- 默认快捷键: `CommandOrControl+Shift+K`（切换 开始/停止 转录）
+- 用户可在设置中自定义快捷键字符串，修改后需重启应用生效
+- 快捷键格式遵循 Tauri global-shortcut 规范，如 `CommandOrControl+Shift+K`、`Alt+S` 等
+- 实现方式: Rust `setup` 阶段注册全局快捷键 → 按键触发时判断当前状态 → 运行中则停止（直接操作 state），空闲/错误则发射 `caption:shortcut-toggle` 事件由前端调用 `start_caption`
 
 ## 编码规范
 

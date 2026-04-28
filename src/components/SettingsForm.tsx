@@ -100,6 +100,18 @@ export function SettingsForm({ config, audioDevices, onSave, saving }: Props) {
         />
       </div>
 
+      <div className="form-group">
+        <label htmlFor="shortcut_toggle">快捷键（开始/停止）</label>
+        <input
+          id="shortcut_toggle"
+          type="text"
+          value={form.shortcut_toggle}
+          onChange={(e) => update("shortcut_toggle", e.target.value)}
+          placeholder="CommandOrControl+Shift+K"
+        />
+        <small className="form-hint">重启应用后生效</small>
+      </div>
+
       <button type="submit" disabled={saving || !form.api_key}>
         {saving ? "保存中..." : "保存"}
       </button>

@@ -10,6 +10,7 @@ import {
   onCaptionError,
   onAudioLevel,
   onConfigUpdate,
+  onShortcutToggle,
 } from "../lib/tauri";
 import { CaptionBar, type CaptionEntry } from "../components/CaptionBar";
 import { IconButton } from "../components/IconButton";
@@ -113,12 +114,20 @@ export function CaptionWindow() {
       setConfig(cfg);
     });
 
+    const unlistenShortcut = onShortcutToggle(() => {
+      startCaption().catch((e) => {
+        setStatus("error");
+        setErrorMessage(String(e));
+      });
+    });
+
     return () => {
       unlistenCaption.then((fn) => fn());
       unlistenStatus.then((fn) => fn());
       unlistenError.then((fn) => fn());
       unlistenAudioLevel.then((fn) => fn());
       unlistenConfig.then((fn) => fn());
+      unlistenShortcut.then((fn) => fn());
     };
   }, []);
 
