@@ -30,6 +30,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
         ...config,
         asr_model: asrModel,
         translation_enabled: asrModel === "qwen_asr" ? config.translation_enabled : false,
+        translation_only: asrModel === "qwen_asr" ? config.translation_only : false,
       });
     },
     [config, onChange],
@@ -77,21 +78,39 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
       </div>
 
       {translationAvailable && (
-      <div className="form-group">
-        <label htmlFor="translation_enabled">
-          <input
-            id="translation_enabled"
-            type="checkbox"
-            checked={config.translation_enabled}
-            onChange={(e) => update("translation_enabled", e.target.checked)}
-          />
-          开启翻译
-        </label>
-      </div>
+        <div className="form-group">
+          <label htmlFor="translation_enabled">
+            <input
+              id="translation_enabled"
+              type="checkbox"
+              checked={config.translation_enabled}
+              onChange={(e) =>
+                onChange({
+                  ...config,
+                  translation_enabled: e.target.checked,
+                  translation_only: e.target.checked ? config.translation_only : false,
+                })
+              }
+            />
+            开启翻译
+          </label>
+        </div>
       )}
 
       {translationAvailable && config.translation_enabled && (
         <>
+          <div className="form-group">
+            <label htmlFor="translation_only">
+              <input
+                id="translation_only"
+                type="checkbox"
+                checked={config.translation_only}
+                onChange={(e) => update("translation_only", e.target.checked)}
+              />
+              仅显示译文
+            </label>
+          </div>
+
           <div className="form-group">
             <label htmlFor="source_language">源语言</label>
             <select

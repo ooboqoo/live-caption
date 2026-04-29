@@ -23,6 +23,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub asr_model: AsrModel,
     pub translation_enabled: bool,
+    #[serde(default)]
+    pub translation_only: bool,
     #[serde(default = "default_source_language")]
     pub source_language: String,
     pub target_language: String,
@@ -47,6 +49,7 @@ impl Default for AppConfig {
             audio_device_id: None,
             asr_model: AsrModel::default(),
             translation_enabled: false,
+            translation_only: false,
             source_language: default_source_language(),
             target_language: "zh".to_string(),
             font_size: 20,

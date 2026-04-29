@@ -177,7 +177,12 @@ impl SessionUpdateEvent {
         }
     }
 
-    pub fn live_translate(event_id: String, source_language: &str, target_language: &str) -> Self {
+    pub fn live_translate(
+        event_id: String,
+        source_language: &str,
+        target_language: &str,
+        source_transcription_enabled: bool,
+    ) -> Self {
         Self {
             event_id,
             event_type: "session.update".to_string(),
@@ -186,7 +191,7 @@ impl SessionUpdateEvent {
                 input_audio_format: "pcm".to_string(),
                 sample_rate: None,
                 input_audio_transcription: InputAudioTranscription {
-                    model: Some(QWEN_ASR_MODEL.to_string()),
+                    model: source_transcription_enabled.then(|| QWEN_ASR_MODEL.to_string()),
                     language: Some(source_language.to_string()),
                 },
                 turn_detection: None,

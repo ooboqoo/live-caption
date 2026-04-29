@@ -26,6 +26,7 @@ pub struct AliyunWsClient {
     api_key: String,
     asr_model: AsrModel,
     translation_enabled: bool,
+    translation_only: bool,
     source_language: String,
     target_language: String,
 }
@@ -35,6 +36,7 @@ impl AliyunWsClient {
         api_key: &str,
         asr_model: AsrModel,
         translation_enabled: bool,
+        translation_only: bool,
         source_language: &str,
         target_language: &str,
     ) -> Self {
@@ -43,6 +45,7 @@ impl AliyunWsClient {
             api_key: api_key.to_string(),
             asr_model,
             translation_enabled,
+            translation_only,
             source_language: source_language.to_string(),
             target_language: target_language.to_string(),
         }
@@ -109,6 +112,7 @@ impl AliyunWsClient {
                 self.next_event_id("session_update"),
                 self.source_language.as_str(),
                 self.target_language.as_str(),
+                !self.translation_only,
             )
         } else {
             SessionUpdateEvent::asr(self.next_event_id("session_update"))

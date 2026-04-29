@@ -211,6 +211,7 @@ pub async fn start_caption(
         &config.api_key,
         config.asr_model,
         config.translation_enabled,
+        config.translation_only,
         &config.source_language,
         &config.target_language,
     );

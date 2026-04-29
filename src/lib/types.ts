@@ -5,6 +5,7 @@ export type AppConfig = {
   audio_device_id?: string | null;
   asr_model: AsrModel;
   translation_enabled: boolean;
+  translation_only: boolean;
   source_language: string;
   target_language: string;
   font_size: number;

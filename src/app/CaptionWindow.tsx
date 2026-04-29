@@ -20,22 +20,49 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 const MAX_ENTRIES = 50;
 const SENTENCE_ID_STRIDE = 1000;
 
-function splitSentences(text: string) {
-  const trimmed = text.trim();
-  if (!trimmed) return [];
-
-  const chunks =
-    trimmed.match(/[^.!?。！？]+[.!?。！？]+["'”’)]*|[^.!?。！？]+$/g) ?? [trimmed];
-
-  return chunks.map((chunk) => chunk.trim()).filter(Boolean);
+function hasCaptionText(text?: string | null) {
+  return Boolean(text?.trim());
 }
 
-function hasSentenceEnd(text: string) {
-  return /[.!?。！？]+["'”’)]*$/.test(text.trim());
+function mergeCaptionEvent(previous: CaptionEvent | null, current: CaptionEvent) {
+  if (
+    !previous ||
+    previous.sentence_id == null ||
+    current.sentence_id == null ||
+    previous.sentence_id !== current.sentence_id
+  ) {
+    return current;
+  }
+
+  return {
+    ...current,
+    transcription: hasCaptionText(current.transcription) ? current.transcription : previous.transcription,
+    translation: hasCaptionText(current.translation) ? current.translation : previous.translation,
+  };
 }
 
 function entryId(sentenceId: number, index: number) {
   return sentenceId * SENTENCE_ID_STRIDE + index;
+}
+
+function captionEntryFromEvent(event: CaptionEvent): CaptionEntry {
+  return {
+    id: entryId(event.sentence_id ?? 0, 0),
+    transcription: event.transcription,
+    translation: event.translation,
+    isFinal: event.is_final,
+    apiConfirmed: event.is_final,
+  };
+}
+
+function mergeCaptionEntry(previous: CaptionEntry | undefined, current: CaptionEntry): CaptionEntry {
+  if (!previous) return current;
+
+  return {
+    ...current,
+    transcription: hasCaptionText(current.transcription) ? current.transcription : previous.transcription,
+    translation: hasCaptionText(current.translation) ? current.translation : previous.translation,
+  };
 }
 
 export function CaptionWindow() {
@@ -48,6 +75,8 @@ export function CaptionWindow() {
   const [audioBufferSeen, setAudioBufferSeen] = useState(false);
   const configRef = useRef<AppConfig | null>(null);
   const entriesRef = useRef<CaptionEntry[]>([]);
+  const finalEntriesRef = useRef<CaptionEntry[]>([]);
+  const lastCaptionEventRef = useRef<CaptionEvent | null>(null);
   const lastSoundAtRef = useRef(Date.now());
 
   useEffect(() => {
@@ -62,52 +91,26 @@ export function CaptionWindow() {
       setErrorMessage('');
       if (event.diagnostic) return;
 
-      const sourceChunks = splitSentences(event.transcription);
-      const translationChunks = splitSentences(event.translation ?? '');
-      const chunkCount = Math.max(sourceChunks.length, translationChunks.length, 1);
-      const baseSentenceId = event.sentence_id ?? 0;
-      let next = [...entriesRef.current];
+      const mergedEvent = mergeCaptionEvent(lastCaptionEventRef.current, event);
+      lastCaptionEventRef.current = mergedEvent;
 
-      // Remove stale entries from the same sentence_id that exceed current chunk count
-      const baseId = entryId(baseSentenceId, 0);
-      const maxId = baseId + SENTENCE_ID_STRIDE;
-      next = next.filter(
-        (entry) => entry.id < baseId || entry.id >= maxId || entry.id < entryId(baseSentenceId, chunkCount)
-      );
-
-      for (let index = 0; index < chunkCount; index += 1) {
-        const id = entryId(baseSentenceId, index);
-        const idx = next.findIndex((entry) => entry.id === id);
-        const previous = idx >= 0 ? next[idx] : undefined;
-        const transcription = sourceChunks[index] ?? previous?.transcription ?? '';
-        const translation = translationChunks[index] ?? previous?.translation;
-
-        if (!transcription.trim() && !translation?.trim() && !previous) {
-          continue;
-        }
-
-        const isLocallyComplete =
-          hasSentenceEnd(transcription) ||
-          (sourceChunks.length === 0 && Boolean(translation && hasSentenceEnd(translation)));
-
-        const apiConfirmed = event.is_final || (previous?.apiConfirmed === true);
-
-        const entry: CaptionEntry = {
-          id,
-          transcription,
-          translation,
-          isFinal: apiConfirmed || isLocallyComplete,
-          apiConfirmed,
-        };
-
-        if (idx >= 0) {
-          next[idx] = entry;
-        } else {
-          next = [...next, entry];
-        }
+      const latestEntry = captionEntryFromEvent(mergedEvent);
+      if (!hasCaptionText(latestEntry.transcription) && !hasCaptionText(latestEntry.translation)) {
+        return;
       }
 
-      entriesRef.current = next.slice(-MAX_ENTRIES);
+      let finalEntries = finalEntriesRef.current;
+      const previousFinalEntry = finalEntries.find((entry) => entry.id === latestEntry.id);
+      const mergedEntry = mergeCaptionEntry(previousFinalEntry, latestEntry);
+      finalEntries = finalEntries.filter((entry) => entry.id !== latestEntry.id);
+
+      if (mergedEntry.isFinal) {
+        finalEntriesRef.current = [...finalEntries, mergedEntry].slice(-MAX_ENTRIES);
+        entriesRef.current = finalEntriesRef.current;
+      } else {
+        entriesRef.current = [...finalEntries, mergedEntry].slice(-MAX_ENTRIES);
+      }
+
       setEntries(entriesRef.current);
     });
 
@@ -224,7 +227,11 @@ export function CaptionWindow() {
       onMouseDown={handleDragStart}
     >
       <div className="caption-content">
-        <CaptionBar entries={entries} translationEnabled={config?.translation_enabled ?? false} />
+        <CaptionBar
+          entries={entries}
+          translationEnabled={config?.translation_enabled ?? false}
+          translationOnly={config?.translation_only ?? false}
+        />
       </div>
       <div className="caption-overlay">
         <div className="caption-top-right">
