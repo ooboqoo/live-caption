@@ -1,160 +1,156 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
-/// DashScope sometimes returns `sentence_end` as a string `"false"` instead of
-/// a boolean.  This deserializer accepts both forms.
-fn deserialize_bool_or_string<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let v = serde_json::Value::deserialize(deserializer)?;
-    match v {
-        serde_json::Value::Bool(b) => Ok(Some(b)),
-        serde_json::Value::String(s) => match s.as_str() {
-            "true" => Ok(Some(true)),
-            "false" => Ok(Some(false)),
-            _ => Ok(None),
-        },
-        serde_json::Value::Null => Ok(None),
-        _ => Ok(None),
-    }
+pub const QWEN_ASR_MODEL: &str = "qwen3-asr-flash-realtime";
+pub const QWEN_LIVE_TRANSLATE_MODEL: &str = "qwen3-livetranslate-flash-realtime";
+
+#[derive(Debug, Serialize)]
+pub struct SessionUpdateEvent {
+    pub event_id: String,
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub session: SessionConfig,
 }
 
 #[derive(Debug, Serialize)]
-pub struct WsMessage {
-    pub header: WsHeader,
-    pub payload: Option<WsPayload>,
+pub struct SessionConfig {
+    pub modalities: Vec<String>,
+    pub input_audio_format: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sample_rate: Option<u32>,
+    pub input_audio_transcription: InputAudioTranscription,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_detection: Option<TurnDetection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translation: Option<TranslationConfig>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct WsHeader {
-    pub action: String,
-    pub task_id: String,
-    pub streaming: Option<String>,
+pub struct InputAudioTranscription {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct WsPayload {
-    pub task_group: String,
-    pub task: String,
-    pub function: String,
-    pub model: String,
-    pub parameters: WsParameters,
-    pub input: serde_json::Value,
+pub struct TurnDetection {
+    #[serde(rename = "type")]
+    pub detection_type: String,
+    pub threshold: f32,
+    pub silence_duration_ms: u32,
 }
 
 #[derive(Debug, Serialize)]
-pub struct WsParameters {
-    pub format: String,
-    pub sample_rate: u32,
-    pub source_language: Option<String>,
-    pub transcription_enabled: bool,
-    pub translation_enabled: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub translation_target_languages: Vec<String>,
+pub struct TranslationConfig {
+    pub language: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AudioAppendEvent {
+    pub event_id: String,
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub audio: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SessionFinishEvent {
+    pub event_id: String,
+    #[serde(rename = "type")]
+    pub event_type: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ServerEvent {
-    pub header: ServerHeader,
-    pub payload: Option<ServerPayload>,
+    #[serde(rename = "type")]
+    pub event_type: String,
+    pub response_id: Option<String>,
+    pub item_id: Option<String>,
+    pub content_index: Option<i64>,
+    pub text: Option<String>,
+    pub stash: Option<String>,
+    pub transcript: Option<String>,
+    pub error: Option<ServerError>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct ServerHeader {
-    pub event: Option<String>,
-    pub action: Option<String>,
-    pub task_id: Option<String>,
+pub struct ServerError {
     pub code: Option<String>,
     pub message: Option<String>,
-    pub error_code: Option<String>,
-    pub error_message: Option<String>,
+    pub param: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct ServerPayload {
-    pub output: Option<OutputResult>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct OutputResult {
-    pub transcription: Option<SentenceResult>,
-    #[serde(default)]
-    pub translations: Vec<TranslationItem>,
-    // Kept for compatibility with older local mocks / early protocol drafts.
-    pub sentence: Option<SentenceResult>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct SentenceResult {
-    pub sentence_id: Option<i64>,
-    #[serde(default, deserialize_with = "deserialize_bool_or_string")]
-    pub sentence_end: Option<bool>,
-    pub text: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct TranslationItem {
-    pub sentence_id: Option<i64>,
-    #[serde(default, deserialize_with = "deserialize_bool_or_string")]
-    pub sentence_end: Option<bool>,
-    pub lang: Option<String>,
-    pub text: Option<String>,
-}
-
-impl ServerHeader {
-    pub fn event_name(&self) -> Option<&str> {
-        self.event.as_deref().or(self.action.as_deref())
-    }
-
-    pub fn error_text(&self) -> String {
-        self.error_message
-            .clone()
-            .or_else(|| self.message.clone())
-            .or_else(|| self.error_code.clone())
-            .or_else(|| self.code.clone())
-            .unwrap_or_else(|| "unknown task failure".to_string())
-    }
-}
-
-impl WsMessage {
-    pub fn run_task(task_id: &str, translation_enabled: bool, target_language: &str) -> Self {
-        let mut target_languages = Vec::new();
-        if translation_enabled {
-            target_languages.push(target_language.to_string());
-        }
-
+impl SessionUpdateEvent {
+    pub fn asr(event_id: String) -> Self {
         Self {
-            header: WsHeader {
-                action: "run-task".to_string(),
-                task_id: task_id.to_string(),
-                streaming: Some("duplex".to_string()),
-            },
-            payload: Some(WsPayload {
-                task_group: "audio".to_string(),
-                task: "asr".to_string(),
-                function: "recognition".to_string(),
-                model: "gummy-realtime-v1".to_string(),
-                parameters: WsParameters {
-                    format: "pcm".to_string(),
-                    sample_rate: 16000,
-                    source_language: None,
-                    transcription_enabled: true,
-                    translation_enabled,
-                    translation_target_languages: target_languages,
+            event_id,
+            event_type: "session.update".to_string(),
+            session: SessionConfig {
+                modalities: vec!["text".to_string()],
+                input_audio_format: "pcm".to_string(),
+                sample_rate: Some(16000),
+                input_audio_transcription: InputAudioTranscription {
+                    model: None,
+                    language: None,
                 },
-                input: serde_json::json!({}),
-            }),
+                turn_detection: Some(TurnDetection {
+                    detection_type: "server_vad".to_string(),
+                    threshold: 0.0,
+                    silence_duration_ms: 400,
+                }),
+                translation: None,
+            },
         }
     }
 
-    pub fn finish_task(task_id: &str) -> Self {
+    pub fn live_translate(event_id: String, source_language: &str, target_language: &str) -> Self {
         Self {
-            header: WsHeader {
-                action: "finish-task".to_string(),
-                task_id: task_id.to_string(),
-                streaming: None,
+            event_id,
+            event_type: "session.update".to_string(),
+            session: SessionConfig {
+                modalities: vec!["text".to_string()],
+                input_audio_format: "pcm".to_string(),
+                sample_rate: None,
+                input_audio_transcription: InputAudioTranscription {
+                    model: Some(QWEN_ASR_MODEL.to_string()),
+                    language: Some(source_language.to_string()),
+                },
+                turn_detection: None,
+                translation: Some(TranslationConfig {
+                    language: target_language.to_string(),
+                }),
             },
-            payload: None,
+        }
+    }
+}
+
+impl AudioAppendEvent {
+    pub fn new(event_id: String, audio: String) -> Self {
+        Self {
+            event_id,
+            event_type: "input_audio_buffer.append".to_string(),
+            audio,
+        }
+    }
+}
+
+impl SessionFinishEvent {
+    pub fn new(event_id: String) -> Self {
+        Self {
+            event_id,
+            event_type: "session.finish".to_string(),
+        }
+    }
+}
+
+impl ServerError {
+    pub fn text(&self) -> String {
+        match (&self.code, &self.message, &self.param) {
+            (Some(code), Some(message), Some(param)) => format!("{code}: {message} ({param})"),
+            (Some(code), Some(message), None) => format!("{code}: {message}"),
+            (Some(code), None, _) => code.clone(),
+            (None, Some(message), _) => message.clone(),
+            _ => "unknown ASR error".to_string(),
         }
     }
 }

@@ -84,7 +84,7 @@ LiveCaption 是一款跨平台（macOS / Windows）实时字幕桌面应用，�
                                                 │  AliyunWsClient    │
                                                 │  (tokio-tungstenite)│
                                                 └────────┬───────────┘
-                                                         │ result-generated
+                                                         │ transcription events
                                                          ▼
                                                 ┌────────────────────┐
                                                 │  CaptionState      │
@@ -149,6 +149,7 @@ pnpm tauri build
 type AppConfig = {
   api_key: string;
   translation_enabled: boolean;
+  source_language: string;
   target_language: string;
   font_size: number;
   opacity: number;
@@ -170,6 +171,7 @@ type CaptionStatus = "idle" | "connecting" | "running" | "error";
 pub struct AppConfig {
     pub api_key: String,
     pub translation_enabled: bool,
+    pub source_language: String,
     pub target_language: String,
     pub font_size: u32,
     pub opacity: f32,
@@ -179,12 +181,12 @@ pub struct AppConfig {
 
 ## 阿里云 WebSocket 协议要点
 
-- 地址: `wss://dashscope.aliyuncs.com/api-ws/v1/inference`
-- 认证: `Authorization: Bearer <api_key>` 请求头
-- 模型: `gummy-realtime-v1`
-- 状态机: connect → run-task → task-started → 发送音频帧 → 接收 result-generated → finish-task → task-finished
-- 音频格式: PCM, 16kHz, 单声道, 16-bit little-endian
-- 关键字段: `sentence_end` 区分中间结果和最终结果
+- 地址: `wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=<model>`
+- 认证: `Authorization: Bearer <api_key>` 请求头；ASR 模式额外使用 `OpenAI-Beta: realtime=v1`
+- 模型: 只转写使用 `qwen3-asr-flash-realtime`，开启翻译使用 `qwen3-livetranslate-flash-realtime`
+- 状态机: connect → `session.update` → `input_audio_buffer.append` → 接收原文 `conversation.item.input_audio_transcription.text` / `completed`，翻译模式额外接收 `response.text.done` → `session.finish` → `session.finished`
+- 音频格式: Base64 包装的 PCM, 16kHz, 单声道, 16-bit little-endian
+- 关键字段: 原文中间结果使用 `text + stash`，原文最终结果使用 `transcript`；翻译模式通过 `input_audio_transcription.language` 指定源语言，通过 `translation.language` 指定目标语言，翻译文本使用 `response.text.done.text`
 
 ## 已知问题 & 待解决项
 

@@ -64,20 +64,37 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
         </label>
       </div>
 
-      <div className="form-group">
-        <label htmlFor="target_language">目标语言</label>
-        <select
-          id="target_language"
-          value={config.target_language}
-          onChange={(e) => update("target_language", e.target.value)}
-          disabled={!config.translation_enabled}
-        >
-          <option value="en">英文</option>
-          <option value="zh">中文</option>
-          <option value="ja">日文</option>
-          <option value="ko">韩文</option>
-        </select>
-      </div>
+      {config.translation_enabled && (
+        <>
+          <div className="form-group">
+            <label htmlFor="source_language">源语言</label>
+            <select
+              id="source_language"
+              value={config.source_language}
+              onChange={(e) => update("source_language", e.target.value)}
+            >
+              <option value="zh">中文</option>
+              <option value="en">英文</option>
+              <option value="ja">日文</option>
+              <option value="ko">韩文</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="target_language">目标语言</label>
+            <select
+              id="target_language"
+              value={config.target_language}
+              onChange={(e) => update("target_language", e.target.value)}
+            >
+              <option value="en">英文</option>
+              <option value="zh">中文</option>
+              <option value="ja">日文</option>
+              <option value="ko">韩文</option>
+            </select>
+          </div>
+        </>
+      )}
 
       <div className="form-group">
         <label htmlFor="font_size">字号: {config.font_size}px</label>

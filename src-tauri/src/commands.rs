@@ -6,14 +6,14 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 
+use crate::aliyun::websocket::AliyunWsClient;
 use crate::audio::capture::{list_input_devices, AudioCapture, AudioDeviceInfo};
 #[cfg(target_os = "macos")]
 use crate::audio::system_capture;
-use crate::aliyun::websocket::AliyunWsClient;
 use crate::caption::state::SharedCaptionState;
 use crate::caption::{CaptionEvent, CaptionStatus};
-use crate::config::AppConfig;
 use crate::config::store::ConfigStore;
+use crate::config::AppConfig;
 
 #[tauri::command]
 pub async fn get_config(app: AppHandle) -> Result<AppConfig, String> {
@@ -29,7 +29,11 @@ pub async fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String
     let _ = app.emit("config:update", &config);
 
     if old_config.shortcut_toggle != config.shortcut_toggle {
-        crate::re_register_global_shortcut(&app, &old_config.shortcut_toggle, &config.shortcut_toggle);
+        crate::re_register_global_shortcut(
+            &app,
+            &old_config.shortcut_toggle,
+            &config.shortcut_toggle,
+        );
     }
     Ok(())
 }
@@ -54,7 +58,9 @@ pub async fn set_audio_device(app: AppHandle, device_id: String) -> Result<(), S
 }
 
 #[tauri::command]
-pub async fn get_caption_status(state: tauri::State<'_, SharedCaptionState>) -> Result<CaptionStatus, String> {
+pub async fn get_caption_status(
+    state: tauri::State<'_, SharedCaptionState>,
+) -> Result<CaptionStatus, String> {
     let s = state.lock().await;
     Ok(s.status)
 }
@@ -94,11 +100,10 @@ pub async fn start_caption(
         audio_stop_rx,
     );
 
-    let capture_ready = tokio::task::spawn_blocking(move || {
-        capture_ready_rx.recv_timeout(Duration::from_secs(5))
-    })
-    .await
-    .map_err(|e| e.to_string())?;
+    let capture_ready =
+        tokio::task::spawn_blocking(move || capture_ready_rx.recv_timeout(Duration::from_secs(5)))
+            .await
+            .map_err(|e| e.to_string())?;
 
     match capture_ready {
         Ok(Ok(())) => {}
@@ -205,6 +210,7 @@ pub async fn start_caption(
     let ws_client = AliyunWsClient::new(
         &config.api_key,
         config.translation_enabled,
+        &config.source_language,
         &config.target_language,
     );
 

@@ -5,6 +5,7 @@ export type CaptionEntry = {
   transcription: string;
   translation?: string;
   isFinal: boolean;
+  apiConfirmed: boolean;
 };
 
 type Props = {

@@ -96,7 +96,6 @@ body {
 
 .caption-window:hover .caption-overlay {
   opacity: 1;
-  pointer-events: auto;
 }
 
 /* Top-right: settings + close (small buttons) */
@@ -106,6 +105,7 @@ body {
   right: 4px;
   display: flex;
   gap: 2px;
+  pointer-events: auto;
   -webkit-app-region: no-drag;
 }
 
@@ -114,6 +114,7 @@ body {
   position: absolute;
   bottom: 4px;
   right: 4px;
+  pointer-events: auto;
   -webkit-app-region: no-drag;
 }
 
@@ -161,11 +162,15 @@ body {
 }
 
 /* Settings Window */
+body:has(.settings-window),
+body:has(.settings-window) #root {
+  height: auto;
+}
+
 .settings-window {
   padding: 24px;
   background: #1a1a2e;
   color: #eee;
-  min-height: 100vh;
 }
 
 .settings-window h2 {
