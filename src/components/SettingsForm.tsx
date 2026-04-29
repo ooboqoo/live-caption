@@ -1,5 +1,5 @@
-import { useCallback, useRef } from "react";
-import type { AppConfig, AudioDevice } from "../lib/types";
+import { useCallback, useRef } from 'react';
+import type { AppConfig, AudioDevice } from '../lib/types';
 
 type Props = {
   config: AppConfig;
@@ -9,7 +9,7 @@ type Props = {
 
 export function SettingsForm({ config, audioDevices, onChange }: Props) {
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
-  const translationAvailable = config.asr_model === "qwen_asr";
+  const translationAvailable = config.asr_model === 'qwen_asr';
 
   const update = useCallback(
     <K extends keyof AppConfig>(key: K, value: AppConfig[K], debounceMs = 0) => {
@@ -25,12 +25,12 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
   );
 
   const updateAsrModel = useCallback(
-    (asrModel: AppConfig["asr_model"]) => {
+    (asrModel: AppConfig['asr_model']) => {
       onChange({
         ...config,
         asr_model: asrModel,
-        translation_enabled: asrModel === "qwen_asr" ? config.translation_enabled : false,
-        translation_only: asrModel === "qwen_asr" ? config.translation_only : false,
+        translation_enabled: asrModel === 'qwen_asr' ? config.translation_enabled : false,
+        translation_only: asrModel === 'qwen_asr' ? config.translation_only : false,
       });
     },
     [config, onChange],
@@ -44,7 +44,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
           id="api_key"
           type="password"
           value={config.api_key}
-          onChange={(e) => update("api_key", e.target.value, 500)}
+          onChange={(e) => update('api_key', e.target.value, 500)}
           placeholder="请输入阿里云百炼 API Key"
         />
       </div>
@@ -53,13 +53,14 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
         <label htmlFor="audio_device_id">音频输入</label>
         <select
           id="audio_device_id"
-          value={config.audio_device_id ?? ""}
-          onChange={(e) => update("audio_device_id", e.target.value || null)}
+          value={config.audio_device_id ?? ''}
+          onChange={(e) => update('audio_device_id', e.target.value || null)}
         >
-          <option value="">macOS 系统音频（无需虚拟声卡）</option>
+          <option value="">macOS 系统音频</option>
           {audioDevices.map((device) => (
             <option key={device.id} value={device.id}>
-              {device.name}{device.is_default ? "（默认）" : ""}
+              {device.name}
+              {device.is_default ? '（默认）' : ''}
             </option>
           ))}
         </select>
@@ -70,7 +71,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
         <select
           id="asr_model"
           value={config.asr_model}
-          onChange={(e) => updateAsrModel(e.target.value as AppConfig["asr_model"])}
+          onChange={(e) => updateAsrModel(e.target.value as AppConfig['asr_model'])}
         >
           <option value="qwen_asr">Qwen-ASR</option>
           <option value="fun_asr">Fun-ASR</option>
@@ -105,7 +106,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
                 id="translation_only"
                 type="checkbox"
                 checked={config.translation_only}
-                onChange={(e) => update("translation_only", e.target.checked)}
+                onChange={(e) => update('translation_only', e.target.checked)}
               />
               仅显示译文
             </label>
@@ -116,7 +117,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
             <select
               id="source_language"
               value={config.source_language}
-              onChange={(e) => update("source_language", e.target.value)}
+              onChange={(e) => update('source_language', e.target.value)}
             >
               <option value="zh">中文</option>
               <option value="en">英文</option>
@@ -130,7 +131,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
             <select
               id="target_language"
               value={config.target_language}
-              onChange={(e) => update("target_language", e.target.value)}
+              onChange={(e) => update('target_language', e.target.value)}
             >
               <option value="en">英文</option>
               <option value="zh">中文</option>
@@ -149,7 +150,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
           min={12}
           max={48}
           value={config.font_size}
-          onChange={(e) => update("font_size", Number(e.target.value))}
+          onChange={(e) => update('font_size', Number(e.target.value))}
         />
       </div>
 
@@ -161,7 +162,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
           min={20}
           max={100}
           value={Math.round(config.opacity * 100)}
-          onChange={(e) => update("opacity", Number(e.target.value) / 100)}
+          onChange={(e) => update('opacity', Number(e.target.value) / 100)}
         />
       </div>
 
@@ -171,7 +172,7 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
           id="shortcut_toggle"
           type="text"
           value={config.shortcut_toggle}
-          onChange={(e) => update("shortcut_toggle", e.target.value, 800)}
+          onChange={(e) => update('shortcut_toggle', e.target.value, 800)}
           placeholder="CommandOrControl+Shift+K"
         />
       </div>

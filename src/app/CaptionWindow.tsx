@@ -207,6 +207,7 @@ export function CaptionWindow() {
   const handleDragStart = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
+    if (target.closest('.caption-entry')) return;
     if (target.closest('button, input, select, textarea, a')) return;
     getCurrentWindow()
       .startDragging()

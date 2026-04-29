@@ -27,7 +27,7 @@ body {
   background-color: rgba(0, 0, 0, 0.7);
   border-radius: 8px;
   color: #fff;
-  padding: 8px 12px;
+  padding: 8px 16px;
   user-select: none;
   cursor: grab;
   overflow: hidden;
@@ -62,6 +62,9 @@ body {
 .caption-entry {
   padding: 1px 0;
   flex-shrink: 0;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .caption-line {
@@ -69,6 +72,9 @@ body {
   overflow-wrap: break-word;
   white-space: pre-wrap;
   line-height: 1.4;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .caption-line-transcription {
