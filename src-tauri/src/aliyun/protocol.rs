@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 pub const QWEN_ASR_MODEL: &str = "qwen3-asr-flash-realtime";
 pub const QWEN_LIVE_TRANSLATE_MODEL: &str = "qwen3-livetranslate-flash-realtime";
+pub const FUN_ASR_MODEL: &str = "fun-asr-realtime";
 
 #[derive(Debug, Serialize)]
 pub struct SessionUpdateEvent {
@@ -60,6 +61,46 @@ pub struct SessionFinishEvent {
     pub event_type: String,
 }
 
+#[derive(Debug, Serialize)]
+pub struct FunRunTaskEvent {
+    pub header: FunClientHeader,
+    pub payload: FunRunTaskPayload,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FunFinishTaskEvent {
+    pub header: FunClientHeader,
+    pub payload: FunFinishTaskPayload,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FunClientHeader {
+    pub action: String,
+    pub task_id: String,
+    pub streaming: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FunRunTaskPayload {
+    pub task_group: String,
+    pub task: String,
+    pub function: String,
+    pub model: String,
+    pub parameters: FunAsrParameters,
+    pub input: serde_json::Value,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FunFinishTaskPayload {
+    pub input: serde_json::Value,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FunAsrParameters {
+    pub format: String,
+    pub sample_rate: u32,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ServerEvent {
     #[serde(rename = "type")]
@@ -78,6 +119,39 @@ pub struct ServerError {
     pub code: Option<String>,
     pub message: Option<String>,
     pub param: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FunServerEvent {
+    pub header: FunServerHeader,
+    pub payload: Option<FunServerPayload>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FunServerHeader {
+    pub event: Option<String>,
+    pub task_id: Option<String>,
+    pub error_code: Option<String>,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FunServerPayload {
+    pub output: Option<FunServerOutput>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FunServerOutput {
+    pub sentence: Option<FunAsrSentence>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FunAsrSentence {
+    pub begin_time: Option<i64>,
+    pub end_time: Option<i64>,
+    pub text: Option<String>,
+    pub heartbeat: Option<bool>,
+    pub sentence_end: Option<bool>,
 }
 
 impl SessionUpdateEvent {
@@ -139,6 +213,44 @@ impl SessionFinishEvent {
         Self {
             event_id,
             event_type: "session.finish".to_string(),
+        }
+    }
+}
+
+impl FunRunTaskEvent {
+    pub fn new(task_id: String) -> Self {
+        Self {
+            header: FunClientHeader {
+                action: "run-task".to_string(),
+                task_id,
+                streaming: "duplex".to_string(),
+            },
+            payload: FunRunTaskPayload {
+                task_group: "audio".to_string(),
+                task: "asr".to_string(),
+                function: "recognition".to_string(),
+                model: FUN_ASR_MODEL.to_string(),
+                parameters: FunAsrParameters {
+                    format: "pcm".to_string(),
+                    sample_rate: 16000,
+                },
+                input: serde_json::json!({}),
+            },
+        }
+    }
+}
+
+impl FunFinishTaskEvent {
+    pub fn new(task_id: String) -> Self {
+        Self {
+            header: FunClientHeader {
+                action: "finish-task".to_string(),
+                task_id,
+                streaming: "duplex".to_string(),
+            },
+            payload: FunFinishTaskPayload {
+                input: serde_json::json!({}),
+            },
         }
     }
 }

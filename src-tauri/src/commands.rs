@@ -209,6 +209,7 @@ pub async fn start_caption(
     // WebSocket task
     let ws_client = AliyunWsClient::new(
         &config.api_key,
+        config.asr_model,
         config.translation_enabled,
         &config.source_language,
         &config.target_language,

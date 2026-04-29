@@ -9,6 +9,7 @@ type Props = {
 
 export function SettingsForm({ config, audioDevices, onChange }: Props) {
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const translationAvailable = config.asr_model === "qwen_asr";
 
   const update = useCallback(
     <K extends keyof AppConfig>(key: K, value: AppConfig[K], debounceMs = 0) => {
@@ -19,6 +20,17 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
       } else {
         onChange(next);
       }
+    },
+    [config, onChange],
+  );
+
+  const updateAsrModel = useCallback(
+    (asrModel: AppConfig["asr_model"]) => {
+      onChange({
+        ...config,
+        asr_model: asrModel,
+        translation_enabled: asrModel === "qwen_asr" ? config.translation_enabled : false,
+      });
     },
     [config, onChange],
   );
@@ -53,6 +65,19 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
       </div>
 
       <div className="form-group">
+        <label htmlFor="asr_model">转录模型</label>
+        <select
+          id="asr_model"
+          value={config.asr_model}
+          onChange={(e) => updateAsrModel(e.target.value as AppConfig["asr_model"])}
+        >
+          <option value="qwen_asr">Qwen-ASR</option>
+          <option value="fun_asr">Fun-ASR</option>
+        </select>
+      </div>
+
+      {translationAvailable && (
+      <div className="form-group">
         <label htmlFor="translation_enabled">
           <input
             id="translation_enabled"
@@ -63,8 +88,9 @@ export function SettingsForm({ config, audioDevices, onChange }: Props) {
           开启翻译
         </label>
       </div>
+      )}
 
-      {config.translation_enabled && (
+      {translationAvailable && config.translation_enabled && (
         <>
           <div className="form-group">
             <label htmlFor="source_language">源语言</label>

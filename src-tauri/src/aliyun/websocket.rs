@@ -10,17 +10,21 @@ use tokio_tungstenite::{
 };
 
 use crate::aliyun::protocol::{
-    AudioAppendEvent, ServerEvent, SessionFinishEvent, SessionUpdateEvent, QWEN_ASR_MODEL,
+    AudioAppendEvent, FunFinishTaskEvent, FunRunTaskEvent, FunServerEvent, ServerEvent,
+    SessionFinishEvent, SessionUpdateEvent, FUN_ASR_MODEL, QWEN_ASR_MODEL,
     QWEN_LIVE_TRANSLATE_MODEL,
 };
 use crate::caption::CaptionEvent;
+use crate::config::AsrModel;
 use crate::error::AppError;
 
-const WS_BASE_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime";
+const QWEN_WS_BASE_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime";
+const FUN_WS_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference/";
 
 pub struct AliyunWsClient {
     task_id: String,
     api_key: String,
+    asr_model: AsrModel,
     translation_enabled: bool,
     source_language: String,
     target_language: String,
@@ -29,6 +33,7 @@ pub struct AliyunWsClient {
 impl AliyunWsClient {
     pub fn new(
         api_key: &str,
+        asr_model: AsrModel,
         translation_enabled: bool,
         source_language: &str,
         target_language: &str,
@@ -36,6 +41,7 @@ impl AliyunWsClient {
         Self {
             task_id: uuid::Uuid::new_v4().simple().to_string(),
             api_key: api_key.to_string(),
+            asr_model,
             translation_enabled,
             source_language: source_language.to_string(),
             target_language: target_language.to_string(),
@@ -44,6 +50,19 @@ impl AliyunWsClient {
 
     pub async fn run(
         self,
+        audio_rx: mpsc::Receiver<Vec<u8>>,
+        caption_tx: mpsc::Sender<CaptionEvent>,
+        ws_tx: mpsc::Sender<String>,
+        stop_rx: mpsc::Receiver<()>,
+    ) -> Result<(), AppError> {
+        match self.asr_model {
+            AsrModel::QwenAsr => self.run_qwen(audio_rx, caption_tx, ws_tx, stop_rx).await,
+            AsrModel::FunAsr => self.run_fun(audio_rx, caption_tx, ws_tx, stop_rx).await,
+        }
+    }
+
+    async fn run_qwen(
+        self,
         mut audio_rx: mpsc::Receiver<Vec<u8>>,
         caption_tx: mpsc::Sender<CaptionEvent>,
         ws_tx: mpsc::Sender<String>,
@@ -51,7 +70,7 @@ impl AliyunWsClient {
     ) -> Result<(), AppError> {
         let model = self.model();
         let _ = ws_tx.send(format!("connecting {model} WebSocket")).await;
-        let ws_url = format!("{WS_BASE_URL}?model={model}");
+        let ws_url = format!("{QWEN_WS_BASE_URL}?model={model}");
         let mut request = ws_url
             .as_str()
             .into_client_request()
@@ -107,7 +126,10 @@ impl AliyunWsClient {
 
         loop {
             tokio::select! {
-                Some(msg) = read.next() => {
+                msg = read.next() => {
+                    let Some(msg) = msg else {
+                        break;
+                    };
                     let msg = msg.map_err(|e| AppError::WebSocket(e.to_string()))?;
                     match msg {
                         Message::Text(text) => {
@@ -217,6 +239,129 @@ impl AliyunWsClient {
         Ok(())
     }
 
+    async fn run_fun(
+        self,
+        mut audio_rx: mpsc::Receiver<Vec<u8>>,
+        caption_tx: mpsc::Sender<CaptionEvent>,
+        ws_tx: mpsc::Sender<String>,
+        mut stop_rx: mpsc::Receiver<()>,
+    ) -> Result<(), AppError> {
+        let model = FUN_ASR_MODEL;
+        let _ = ws_tx.send(format!("connecting {model} WebSocket")).await;
+        let mut request = FUN_WS_URL
+            .into_client_request()
+            .map_err(|e| AppError::WebSocket(e.to_string()))?;
+        let headers = request.headers_mut();
+        headers.insert(
+            "Authorization",
+            format!("bearer {}", self.api_key)
+                .parse()
+                .map_err(|e| AppError::WebSocket(format!("invalid Authorization header: {e}")))?,
+        );
+        headers.insert(
+            "user-agent",
+            "LiveCaption/0.1.0 (desktop)"
+                .parse()
+                .map_err(|e| AppError::WebSocket(format!("invalid user-agent header: {e}")))?,
+        );
+
+        let (ws_stream, _) = connect_async(request)
+            .await
+            .map_err(|e| AppError::WebSocket(e.to_string()))?;
+
+        let (mut write, mut read) = ws_stream.split();
+        let _ = ws_tx.send(format!("{model} WebSocket connected")).await;
+
+        let run_task = FunRunTaskEvent::new(self.task_id.clone());
+        let json = serde_json::to_string(&run_task)?;
+        write
+            .send(Message::Text(json.into()))
+            .await
+            .map_err(|e| AppError::WebSocket(e.to_string()))?;
+        let _ = ws_tx.send("run-task sent".to_string()).await;
+
+        let mut task_started = false;
+        let mut audio_chunks_sent = 0usize;
+        let mut audio_bytes_sent = 0usize;
+
+        loop {
+            tokio::select! {
+                msg = read.next() => {
+                    let Some(msg) = msg else {
+                        break;
+                    };
+                    let msg = msg.map_err(|e| AppError::WebSocket(e.to_string()))?;
+                    match msg {
+                        Message::Text(text) => {
+                            eprintln!("[{model} recv] {}", text);
+                            if let Ok(event) = serde_json::from_str::<FunServerEvent>(&text) {
+                                match event.header.event.as_deref() {
+                                    Some("task-started") => {
+                                        task_started = true;
+                                        let _ = ws_tx.send(format!("{model} task-started")).await;
+                                    }
+                                    Some("result-generated") => {
+                                        if let Some(caption) = Self::parse_fun_result(&event) {
+                                            let _ = caption_tx.send(caption).await;
+                                        }
+                                    }
+                                    Some("task-finished") => {
+                                        let _ = ws_tx.send(format!("{model} task-finished")).await;
+                                        break;
+                                    }
+                                    Some("task-failed") => {
+                                        return Err(AppError::Api(Self::fun_event_error_text(&event)));
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        Message::Close(frame) => {
+                            if let Some(frame) = frame {
+                                return Err(AppError::WebSocket(format!(
+                                    "connection closed: {} {}",
+                                    frame.code, frame.reason
+                                )));
+                            }
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                Some(audio_chunk) = audio_rx.recv(), if task_started => {
+                    let chunk_len = audio_chunk.len();
+                    if audio_chunks_sent == 0 {
+                        eprintln!("[{model}] sending first audio chunk: {} bytes", chunk_len);
+                    }
+
+                    write
+                        .send(Message::Binary(audio_chunk.into()))
+                        .await
+                        .map_err(|e| AppError::WebSocket(e.to_string()))?;
+                    audio_chunks_sent += 1;
+                    audio_bytes_sent += chunk_len;
+                    if audio_chunks_sent == 1 || audio_chunks_sent % 50 == 0 {
+                        let _ = ws_tx
+                            .send(format!(
+                                "audio sent chunks={} bytes={}",
+                                audio_chunks_sent, audio_bytes_sent
+                            ))
+                            .await;
+                    }
+                }
+                _ = stop_rx.recv() => {
+                    let finish_task = FunFinishTaskEvent::new(self.task_id.clone());
+                    let json = serde_json::to_string(&finish_task)?;
+                    let _ = write.send(Message::Text(json.into())).await;
+                    let _ = ws_tx.send("finish-task sent".to_string()).await;
+                    break;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
     fn parse_source_result(event: &ServerEvent) -> Option<CaptionEvent> {
         let is_final = event.event_type == "conversation.item.input_audio_transcription.completed";
         let text = if is_final {
@@ -290,6 +435,33 @@ impl AliyunWsClient {
         })
     }
 
+    fn parse_fun_result(event: &FunServerEvent) -> Option<CaptionEvent> {
+        let sentence = event.payload.as_ref()?.output.as_ref()?.sentence.as_ref()?;
+
+        if sentence.heartbeat.unwrap_or(false) {
+            return None;
+        }
+
+        let text = sentence.text.clone().unwrap_or_default();
+        if text.trim().is_empty() {
+            return None;
+        }
+
+        Some(CaptionEvent {
+            transcription: text,
+            translation: None,
+            is_final: sentence.sentence_end.unwrap_or(false) || sentence.end_time.is_some(),
+            sentence_id: sentence.begin_time.or_else(|| {
+                event
+                    .header
+                    .task_id
+                    .as_deref()
+                    .map(Self::stable_sentence_id)
+            }),
+            diagnostic: false,
+        })
+    }
+
     fn model(&self) -> &'static str {
         if self.translation_enabled {
             QWEN_LIVE_TRANSLATE_MODEL
@@ -319,5 +491,17 @@ impl AliyunWsClient {
             .as_ref()
             .map(|error| error.text())
             .unwrap_or_else(|| format!("Qwen ASR event failed: {}", event.event_type))
+    }
+
+    fn fun_event_error_text(event: &FunServerEvent) -> String {
+        match (
+            event.header.error_code.as_deref(),
+            event.header.error_message.as_deref(),
+        ) {
+            (Some(code), Some(message)) => format!("{code}: {message}"),
+            (Some(code), None) => code.to_string(),
+            (None, Some(message)) => message.to_string(),
+            _ => "Fun-ASR task failed".to_string(),
+        }
     }
 }

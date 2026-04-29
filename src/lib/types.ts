@@ -1,6 +1,9 @@
+export type AsrModel = "qwen_asr" | "fun_asr";
+
 export type AppConfig = {
   api_key: string;
   audio_device_id?: string | null;
+  asr_model: AsrModel;
   translation_enabled: boolean;
   source_language: string;
   target_language: string;
